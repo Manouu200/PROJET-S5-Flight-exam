@@ -6,7 +6,10 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\CalculFinancier;
 use Bungalows\Disponibilite;
+use Bungalows\Fidelite;
+use Bungalows\Tarification;
 use Bungalows\Validation;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
@@ -63,12 +66,15 @@ Flight::route('POST /devis', function (): void {
 
     $validation = new Validation($db);
     $erreurs = $validation->valider($saisie, $jour);
+    $sejour = null;
+    $devis = null;
 
     if ($erreurs === []) {
-        $requete = $db->prepare('SELECT 1 FROM bungalow WHERE id = ?');
+        $requete = $db->prepare('SELECT prix_base FROM bungalow WHERE id = ?');
         $requete->execute([$saisie['id_bungalow']]);
+        $prixBase = $requete->fetchColumn();
 
-        if ($requete->fetchColumn() === false) {
+        if ($prixBase === false) {
             $erreurs[] = 'R2 : ce bungalow n\'existe pas.';
         } else {
             $disponibilite = new Disponibilite($db);
@@ -79,28 +85,61 @@ Flight::route('POST /devis', function (): void {
             )) {
                 $erreurs[] = 'R2 : ce bungalow est déjà réservé ou fermé pour ces dates.';
             }
+
+            $tarification = new Tarification();
+            $sejour = $tarification->calculerSejour(
+                $saisie['arrivee'],
+                $saisie['depart'],
+                (int) $prixBase
+            );
+            if ($sejour['erreur_duree'] !== null) {
+                $erreurs[] = $sejour['erreur_duree'];
+            }
+
+            if ($erreurs === []) {
+                $sejoursTermines = (new Fidelite($db))->compterSejoursTermines($saisie['email'], $jour);
+                $devis = (new CalculFinancier())->calculerDevis(
+                    $sejour,
+                    $saisie['adultes'],
+                    $sejoursTermines,
+                    $saisie['arrivee'],
+                    $jour
+                );
+            }
         }
     }
 
-    $ok = ($erreurs === []);
+    $ok = $erreurs === [] && $devis !== null;
+    $lignes = [];
+    if ($devis !== null) {
+        $lignes = [
+            ['Nombre de nuits', (string) $devis['nuits']],
+            ['Sous-total', $devis['sous_total']],
+            ['Remise', $devis['remise']['type'] . ' (' . $devis['remise']['pourcentage'] . ' %)'],
+            ['Montant de la remise', $devis['remise']['montant']],
+            ['Net', $devis['net']],
+            ['Taxe de séjour (à payer sur place)', $devis['taxe']],
+            ['Total', $devis['total']],
+            ['Acompte à verser', $devis['acompte']],
+        ];
+    }
 
     page([
         'saisie' => $saisie,
         'jour' => $jour,
         'resultat' => [
             'erreurs' => $erreurs,
-            'lignes' => $ok ? [['Statut', 'demande acceptable']] : [],
-            'detail' => [],
+            'lignes' => $lignes,
+            'detail' => $devis['detail'] ?? [],
             'reservable' => $ok,
         ],
         'message' => $ok
-            ? ['type' => 'ok', 'texte' => 'demande acceptable']
+            ? ['type' => 'ok', 'texte' => 'Devis calculé avec succès.']
             : null,
     ]);
 });
 
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
-//   POST /devis          calcule et affiche le devis, ou les refus
 //   POST /reserver       enregistre la réservation
 //   POST /annuler/@id    annule une réservation
 Flight::set('flight.handle_errors', false);
