@@ -13,6 +13,10 @@
 | 3   | 18/12 14h12   | 2      | Remises, taxe et acompte (R8-R12)                                | `ebdbce5`      | Cas B, D, F, G; égalité des remises; haute saison; acompte court terme | Calculs en ariary entiers                                                                    |
 | 4   | 18/12 14h37   | 2      | Branchement des calculs financiers aux résultats de tarification | `25d438a`      | Cas B, D, E, F, G                                                      | Le résultat de tarification fournit le détail, le sous-total et l’indicateur de haute saison |
 | 5   | 18/12 14h40   | 2      | Intégration du devis à `POST /devis`                             | `cce5d00`      | Cas A-H et D2 testés par HTTP                                          | Affichage du devis et vérification des refus R2/R7                                           |
+| 6   | 18/12 18h26   | 3      | Transaction de réservation `BEGIN IMMEDIATE` (R15)               | `8d2c1ac`      | `concurrence.php` : seconde connexion bloquée pendant le verrou        | Commit/rollback gérés par la classe `Reservation`                                             |
+| 7   | 18/12 18h32   | 3      | Validation et enregistrement sécurisé de la réservation          | `4498c50`      | Première réservation acceptée; doublon refusé; statut `ANNULEE` libère les dates | Essais sur base SQLite en mémoire                                              |
+| 8   | 18/12 18h43   | 3      | Démonstration de concurrence SQLite                               | `e099850`      | Sans verrou : 2 insertions; avec verrou : 1 réservation confirmée      | `php concurrence.php` exécuté avec succès                                                    |
+| 9   | 18/12 19h01   | 3      | Ajout de `POST /reserver`                                         | `7fd7a0e`      | HTTP : réservation acceptée puis doublon refusé                        | L’essai d’annulation a échoué : colonne `date_annulation` absente du schéma                  |
 
 ## Relectures croisées
 
