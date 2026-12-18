@@ -1,4 +1,5 @@
 <?php
+
 declare(strict_types=1);
 
 namespace Bungalows;
@@ -70,6 +71,7 @@ final class Tarification
      *   a_haute_saison: bool,
      *   detail: list<array{0: string, 1: int}>,
      *   sous_total: int,
+     *   haute_saison: bool,
      *   erreur_duree: ?string
      * }
      */
@@ -109,6 +111,7 @@ final class Tarification
             'a_haute_saison' => $aHaute,
             'detail' => $detail,
             'sous_total' => $sousTotal,
+            'haute_saison' => $aHaute,
             'erreur_duree' => $erreurDuree,
         ];
     }

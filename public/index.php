@@ -6,8 +6,10 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\CalculFinancier;
 use Bungalows\Dates;
 use Bungalows\Disponibilite;
+use Bungalows\Fidelite;
 use Bungalows\Tarification;
 use Bungalows\Validation;
 
@@ -64,8 +66,16 @@ Flight::route('POST /devis', function (): void {
 
     $validation = new Validation($db);
     $erreurs = $validation->valider($saisie, $jour);
-
+    $sejour = null;
+    $devis = null;
     $bungalow = null;
+
+    $datesOk = Dates::lire($saisie['arrivee']) !== null
+        && Dates::lire($saisie['depart']) !== null;
+    if ($erreurs === [] && !$datesOk) {
+        $erreurs[] = 'R1 : les dates d\'arrivée et de départ doivent être valides (AAAA-MM-JJ).';
+    }
+
     if ($erreurs === []) {
         $requete = $db->prepare('SELECT id, nom, prix_base FROM bungalow WHERE id = ?');
         $requete->execute([$saisie['id_bungalow']]);
@@ -83,44 +93,59 @@ Flight::route('POST /devis', function (): void {
             )) {
                 $erreurs[] = 'R2 : ce bungalow est déjà réservé ou fermé pour ces dates.';
             }
+
+            $tarification = new Tarification();
+            $sejour = $tarification->calculerSejour(
+                $saisie['arrivee'],
+                $saisie['depart'],
+                (int) $bungalow['prix_base']
+            );
+            if ($sejour['erreur_duree'] !== null) {
+                $erreurs[] = $sejour['erreur_duree'];
+            }
+
+            if ($erreurs === []) {
+                $sejoursTermines = (new Fidelite($db))->compterSejoursTermines($saisie['email'], $jour);
+                $devis = (new CalculFinancier())->calculerDevis(
+                    $sejour,
+                    $saisie['adultes'],
+                    $sejoursTermines,
+                    $saisie['arrivee'],
+                    $jour
+                );
+            }
         }
     }
 
-    $calcul = null;
-    $arrivee = $saisie['arrivee'];
-    $depart = $saisie['depart'];
-    $datesOk = Dates::lire($arrivee) !== null && Dates::lire($depart) !== null;
-
-    if ($erreurs === [] && $datesOk && $bungalow !== null) {
-        $prixBase = (int) $bungalow['prix_base'];
-        $tarif = new Tarification();
-        $calcul = $tarif->calculerSejour($arrivee, $depart, $prixBase);
-
-        if ($calcul['erreur_duree'] !== null) {
-            $erreurs[] = $calcul['erreur_duree'];
-        }
+    $ok = $erreurs === [] && $devis !== null;
+    $lignes = [];
+    if ($devis !== null) {
+        $lignes = [
+            ['Statut', 'demande acceptable'],
+            ['Bungalow', $bungalow['nom']],
+            ['Nombre de nuits', (string) $devis['nuits']],
+            ['Haute saison (au moins 1 nuit)', $sejour['haute_saison'] ? 'oui' : 'non'],
+            ['Sous-total', $devis['sous_total']],
+            ['Remise', $devis['remise']['type'] . ' (' . $devis['remise']['pourcentage'] . ' %)'],
+            ['Montant de la remise', $devis['remise']['montant']],
+            ['Net', $devis['net']],
+            ['Taxe de séjour (à payer sur place)', $devis['taxe']],
+            ['Total', $devis['total']],
+            ['Acompte à verser', $devis['acompte']],
+        ];
     }
-
-    $ok = ($erreurs === [] && $calcul !== null);
 
     page([
         'saisie' => $saisie,
         'jour' => $jour,
         'resultat' => [
             'erreurs' => $erreurs,
-            'lignes' => $ok
-                ? [
-                    ['Statut', 'demande acceptable'],
-                    ['Nombre de nuits', $calcul['nuits']],
-                    ['Haute saison (au moins 1 nuit)', $calcul['a_haute_saison'] ? 'oui' : 'non'],
-                    ['Sous-total nuits', $calcul['sous_total']],
-                ]
-                : [],
-            'detail' => $ok ? $calcul['detail'] : [],
+            'lignes' => $lignes,
+            'detail' => $devis['detail'] ?? [],
             'reservable' => $ok,
         ],
         'message' => $ok
-            ? ['type' => 'ok', 'texte' => 'demande acceptable']
+            ? ['type' => 'ok', 'texte' => 'Devis calculé avec succès.']
             : null,
     ]);
 });
