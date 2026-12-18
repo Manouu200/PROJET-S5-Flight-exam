@@ -6,9 +6,13 @@
 
 ## Journal
 
-| N°  | Date et heure | Niveau | Tâche réalisée                               | Hash du commit | Jeu d'essai vérifié                                                    | Remarque                                                               |
-| --- | ------------- | ------ | -------------------------------------------- | -------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 1   | 18/12 12h29   | 1      | Contrôle de disponibilité des bungalows (R2) | `4e8ae7c`      | 7 cas R2 : séjours de Ylang en janvier et fermeture de Vanille en mars | Contrôle par requête SQL des réservations confirmées et des fermetures |
+| N°  | Date et heure | Niveau | Tâche réalisée | Hash du commit | Jeu d'essai vérifié | Remarque |
+| --- | ------------- | ------ | -------------- | -------------- | ------------------- | -------- |
+| 1 | 18/12 12h29 UTC (15h29 GMT+3) | 1 | Contrôle de disponibilité des bungalows (R2) | `4e8ae7c` | 7 cas R2 : séjours de Ylang en janvier et fermeture de Vanille en mars | Requête SQL sur les réservations confirmées et les fermetures |
+| 2 | 18/12 17h08 GMT+3 | 2 | Comptage des séjours terminés pour la fidélité (R9) | `ade9b52` | Rakoto : 2; Faly : 5; courriel normalisé; annulée/inconnue : 0 | Date du jour simulée : 2026-12-18 |
+| 3 | 18/12 17h12 GMT+3 | 2 | Remises, taxe et acompte (R8-R12) | `ebdbce5` | Cas B, D, F, G; égalité des remises; haute saison; acompte court terme | Calculs en ariary entiers |
+| 4 | 18/12 17h37 GMT+3 | 2 | Branchement des calculs financiers aux résultats de tarification | `25d438a` | Cas B, D, E, F, G | Le résultat de tarification fournit le détail, le sous-total et l’indicateur de haute saison |
+| 5 | 18/12 17h40 GMT+3 | 2 | Intégration du devis à `POST /devis` | `cce5d00` | Cas A-H et D2 testés par HTTP | Affichage du devis et vérification des refus R2/R7 |
 
 ## Relectures croisées
 
