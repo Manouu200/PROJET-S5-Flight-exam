@@ -1,0 +1,17 @@
+## Ton todo de personne B (niveau 3)
+
+### Tu peux commencer sans attendre A
+
+- [x] Créer dans `src` une classe de réservation qui démarre une transaction avec `BEGIN IMMEDIATE`.
+- [ ] Dans cette transaction, refaire les contrôles de demande et de disponibilité, recalculer le devis avec les classes déjà disponibles, puis insérer la réservation avec le net, la taxe et l’acompte comme montant versé.
+- [ ] Garantir un `COMMIT` en cas de succès et un `ROLLBACK` en cas de refus ou d’exception.
+- [ ] Créer `concurrence.php` pour illustrer le risque sans verrou et montrer que la réservation protégée refuse la deuxième demande.
+
+### À tester et intégrer ensemble
+
+- [ ] Vérifier qu’une deuxième réservation identique est refusée.
+- [ ] Vérifier qu’une réservation annulée ne bloque plus les dates.
+- [ ] Ajouter ta route `POST /reserver` dans `index.php`; coordonne-toi avec A pour éviter les conflits puisqu’il travaille sur `POST /annuler/@id`.
+- [ ] Tester le parcours complet, puis committer et noter le hash et les essais dans ton journal.
+
+La remise fidélité R9 et les calculs du devis que tu as déjà faits sont à **réutiliser** dans la réservation; pas besoin de les refaire.
