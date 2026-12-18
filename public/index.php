@@ -176,7 +176,7 @@ Flight::route('POST /annuler/@id', function (string $id): void {
         return;
     }
 
-    if (($resa['statut'] ?? '') === 'annulee') {
+    if (strtoupper((string) ($resa['statut'] ?? '')) === 'ANNULEE') {
         page([
             'jour' => $jour,
             'message' => ['type' => 'erreur', 'texte' => 'Cette réservation est déjà annulée.'],
@@ -204,15 +204,14 @@ Flight::route('POST /annuler/@id', function (string $id): void {
     try {
         $upd = $db->prepare(
             'UPDATE reservation
-             SET statut = ?, date_annulation = ?, penalite_ar = ?, remboursement_ar = ?, reste_du_ar = ?
+             SET statut = ?, penalite = ?, remboursement = ?, annulee_le = ?
              WHERE id = ?'
         );
         $upd->execute([
-            'annulee',
-            $jour,
+            'ANNULEE',
             $calcul['penalite'],
             $calcul['remboursement'],
-            $calcul['reste_du'],
+            $jour,
             (int) $resa['id'],
         ]);
         $db->commit();
@@ -226,7 +225,7 @@ Flight::route('POST /annuler/@id', function (string $id): void {
         'resultat' => [
             'erreurs' => [],
             'lignes' => [
-                ['Statut', 'annulée'],
+                ['Statut', 'ANNULEE'],
                 ['Délai (jours)', $calcul['jours_avant_arrivee']],
                 ['Arrivée haute saison (R14)', $calcul['arrivee_haute_saison'] ? 'oui' : 'non'],
                 ['Taux pénalité', $calcul['taux_penalite_pct'] . ' %'],
