@@ -5,11 +5,13 @@ declare(strict_types=1);
 // Lancer : php -S localhost:8000 -t public   (depuis le dossier du projet)
 require __DIR__ . '/../vendor/autoload.php';
 
+use Bungalows\Annulation;
 use Bungalows\Base;
 use Bungalows\CalculFinancier;
 use Bungalows\Dates;
 use Bungalows\Disponibilite;
 use Bungalows\Fidelite;
+use Bungalows\Reservation;
 use Bungalows\Tarification;
 use Bungalows\Validation;
 
@@ -124,7 +126,7 @@ Flight::route('POST /devis', function (): void {
             ['Statut', 'demande acceptable'],
             ['Bungalow', $bungalow['nom']],
             ['Nombre de nuits', (string) $devis['nuits']],
-            ['Haute saison (au moins 1 nuit)', $sejour['haute_saison'] ? 'oui' : 'non'],
+            ['Haute saison (au moins 1 nuit)', ($sejour['a_haute_saison'] ?? false) ? 'oui' : 'non'],
             ['Sous-total', $devis['sous_total']],
             ['Remise', $devis['remise']['type'] . ' (' . $devis['remise']['pourcentage'] . ' %)'],
             ['Montant de la remise', $devis['remise']['montant']],
@@ -150,9 +152,131 @@ Flight::route('POST /devis', function (): void {
     ]);
 });
 
+Flight::route('POST /annuler/@id', function (string $id): void {
+    $db = Base::ouvrir();
+    $jour = jourDuFormulaire();
+
+    if (Dates::lire($jour) === null) {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'Date du jour invalide (AAAA-MM-JJ).'],
+        ]);
+        return;
+    }
+
+    $stmt = $db->prepare('SELECT * FROM reservation WHERE id = ?');
+    $stmt->execute([(int) $id]);
+    $resa = $stmt->fetch();
+
+    if ($resa === false) {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'Réservation introuvable.'],
+        ]);
+        return;
+    }
+
+    if (strtoupper((string) ($resa['statut'] ?? '')) === 'ANNULEE') {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'Cette réservation est déjà annulée.'],
+        ]);
+        return;
+    }
+
+    // Remplace $paliers et $tauxDefautPct par le barème exact de ton sujet
+    $paliers = [
+        [30, 0],
+        [15, 25],
+    ];
+    $tauxDefautPct = 50;
+
+    $calcul = (new Annulation())->calculer(
+        $jour,
+        (string) $resa['arrivee'],
+        (int) $resa['net'],
+        (int) $resa['verse'],
+        $paliers,
+        $tauxDefautPct
+    );
+
+    $db->beginTransaction();
+    try {
+        $upd = $db->prepare(
+            'UPDATE reservation
+             SET statut = ?, penalite = ?, remboursement = ?, annulee_le = ?
+             WHERE id = ?'
+        );
+        $upd->execute([
+            'ANNULEE',
+            $calcul['penalite'],
+            $calcul['remboursement'],
+            $jour,
+            (int) $resa['id'],
+        ]);
+        $db->commit();
+    } catch (\Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
+
+    page([
+        'jour' => $jour,
+        'resultat' => [
+            'erreurs' => [],
+            'lignes' => [
+                ['Statut', 'ANNULEE'],
+                ['Délai (jours)', $calcul['jours_avant_arrivee']],
+                ['Arrivée haute saison (R14)', $calcul['arrivee_haute_saison'] ? 'oui' : 'non'],
+                ['Taux pénalité', $calcul['taux_penalite_pct'] . ' %'],
+                ['Pénalité', $calcul['penalite']],
+                ['Remboursement', $calcul['remboursement']],
+                ['Reste dû', $calcul['reste_du']],
+            ],
+            'detail' => [],
+            'reservable' => false,
+        ],
+        'message' => ['type' => 'ok', 'texte' => 'Réservation annulée.'],
+    ]);
+});
+
+Flight::route('POST /reserver', function (): void {
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+    $resultat = (new Reservation(Base::ouvrir()))->reserver($saisie, $jour);
+    $erreurs = $resultat['erreurs'];
+    $devis = $resultat['devis'];
+    $ok = $erreurs === [] && $resultat['id'] !== null && $devis !== null;
+
+    $lignes = [];
+    $detail = [];
+    if ($ok) {
+        $lignes = [
+            ['Statut', 'réservation confirmée'],
+            ['Numéro de réservation', (string) $resultat['id']],
+            ['Net', $devis['net']],
+            ['Taxe de séjour (à payer sur place)', $devis['taxe']],
+            ['Acompte versé', $devis['acompte']],
+        ];
+        $detail = $devis['detail'];
+    }
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'resultat' => [
+            'erreurs' => $erreurs,
+            'lignes' => $lignes,
+            'detail' => $detail,
+            'reservable' => false,
+        ],
+        'message' => $ok
+            ? ['type' => 'ok', 'texte' => 'Réservation confirmée et acompte enregistré.']
+            : null,
+    ]);
+});
+
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
-//   POST /reserver       enregistre la réservation
-//   POST /annuler/@id    annule une réservation
 Flight::set('flight.handle_errors', false);
 ini_set('display_errors', '1');
 error_reporting(E_ALL);
