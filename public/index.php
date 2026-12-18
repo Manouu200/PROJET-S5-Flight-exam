@@ -6,7 +6,11 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\CalculFinancier;
+use Bungalows\Dates;
 use Bungalows\Disponibilite;
+use Bungalows\Fidelite;
+use Bungalows\Tarification;
 use Bungalows\Validation;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
@@ -55,7 +59,6 @@ function jourDuFormulaire(): string
 
 Flight::route('GET /', fn() => page());
 
-
 Flight::route('POST /devis', function (): void {
     $saisie = demande();
     $jour = jourDuFormulaire();
@@ -63,13 +66,24 @@ Flight::route('POST /devis', function (): void {
 
     $validation = new Validation($db);
     $erreurs = $validation->valider($saisie, $jour);
+    $sejour = null;
+    $devis = null;
+    $bungalow = null;
+
+    $datesOk = Dates::lire($saisie['arrivee']) !== null
+        && Dates::lire($saisie['depart']) !== null;
+    if ($erreurs === [] && !$datesOk) {
+        $erreurs[] = 'R1 : les dates d\'arrivée et de départ doivent être valides (AAAA-MM-JJ).';
+    }
 
     if ($erreurs === []) {
-        $requete = $db->prepare('SELECT 1 FROM bungalow WHERE id = ?');
+        $requete = $db->prepare('SELECT id, nom, prix_base FROM bungalow WHERE id = ?');
         $requete->execute([$saisie['id_bungalow']]);
+        $bungalow = $requete->fetch();
 
-        if ($requete->fetchColumn() === false) {
+        if ($bungalow === false) {
             $erreurs[] = 'R2 : ce bungalow n\'existe pas.';
+            $bungalow = null;
         } else {
             $disponibilite = new Disponibilite($db);
             if (!$disponibilite->estDisponible(
@@ -79,22 +93,59 @@ Flight::route('POST /devis', function (): void {
             )) {
                 $erreurs[] = 'R2 : ce bungalow est déjà réservé ou fermé pour ces dates.';
             }
+
+            $tarification = new Tarification();
+            $sejour = $tarification->calculerSejour(
+                $saisie['arrivee'],
+                $saisie['depart'],
+                (int) $bungalow['prix_base']
+            );
+            if ($sejour['erreur_duree'] !== null) {
+                $erreurs[] = $sejour['erreur_duree'];
+            }
+
+            if ($erreurs === []) {
+                $sejoursTermines = (new Fidelite($db))->compterSejoursTermines($saisie['email'], $jour);
+                $devis = (new CalculFinancier())->calculerDevis(
+                    $sejour,
+                    $saisie['adultes'],
+                    $sejoursTermines,
+                    $saisie['arrivee'],
+                    $jour
+                );
+            }
         }
     }
 
-    $ok = ($erreurs === []);
+    $ok = $erreurs === [] && $devis !== null;
+    $lignes = [];
+    if ($devis !== null) {
+        $lignes = [
+            ['Statut', 'demande acceptable'],
+            ['Bungalow', $bungalow['nom']],
+            ['Nombre de nuits', (string) $devis['nuits']],
+            ['Haute saison (au moins 1 nuit)', $sejour['haute_saison'] ? 'oui' : 'non'],
+            ['Sous-total', $devis['sous_total']],
+            ['Remise', $devis['remise']['type'] . ' (' . $devis['remise']['pourcentage'] . ' %)'],
+            ['Montant de la remise', $devis['remise']['montant']],
+            ['Net', $devis['net']],
+            ['Taxe de séjour (à payer sur place)', $devis['taxe']],
+            ['Total', $devis['total']],
+            ['Acompte à verser', $devis['acompte']],
+        ];
+    }
 
     page([
         'saisie' => $saisie,
         'jour' => $jour,
         'resultat' => [
             'erreurs' => $erreurs,
-            'lignes' => $ok ? [['Statut', 'demande acceptable']] : [],
-            'detail' => [],
+            'lignes' => $lignes,
+            'detail' => $devis['detail'] ?? [],
             'reservable' => $ok,
         ],
         'message' => $ok
-            ? ['type' => 'ok', 'texte' => 'demande acceptable']
+            ? ['type' => 'ok', 'texte' => 'Devis calculé avec succès.']
             : null,
     ]);
 });
