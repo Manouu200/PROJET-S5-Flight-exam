@@ -5,11 +5,11 @@
 
 ## Répartition du travail
 
-| Niveau | Personne A | Personne B |
-| ------ | ---------- | ---------- |
-| 1      |            |            |
-| 2      |            |            |
-| 3      |            |            |
+| Niveau | Personne A                                                                                | Personne B                                        |
+| ------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| 1      | Validation de la demande : dates, capacité, adulte minimum et durée maximale (R1, R3, R4) | Vérification de la disponibilité du bungalow (R2) |
+| 2      |                                                                                           |                                                   |
+| 3      |                                                                                           |                                                   |
 
 ## Architecture choisie
 
