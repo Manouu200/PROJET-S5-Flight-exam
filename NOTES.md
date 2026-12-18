@@ -37,6 +37,11 @@
 
 1. Deux séjours se chevauchent si `arrivee1 < depart2` et `arrivee2 < depart1`. Le jour du départ est exclu des nuits occupées; ainsi, un départ et une arrivée le même jour ne se chevauchent pas.
 2. Une arrivée le jour du départ précédent est possible parce que les clients sortent généralement le matin, puis le bungalow peut être nettoyé avant l'arrivée des prochains clients. Ils n'occupent pas le bungalow pendant la même nuit.
+3. Dans l'exemple C, la remise de fidélité de 8 % est applicable, mais la remise de longue durée de 10 % est plus élevée; selon R10, seule la remise la plus forte est appliquée. Dans l'exemple E, la fidélité n'est pas applicable du tout, car au moins une nuit est en haute saison; R9 l'interdit, même si Faly est fidèle.
+4. La taxe est limitée aux 7 premières nuits. Pour 2 adultes, cela donne `2 000 × 2 × 7 = 28 000 Ar`; les nuits suivantes ne sont pas taxées.
+5. Pour une arrivée le 14 juillet, 13 jours avant l'arrivée tombe dans le palier normal de 7 à 13 jours : pénalité de 30 %. Le 15 juillet est en haute saison, donc les seuils sont doublés; 13 jours tombe alors dans le palier haute saison de 4 à 13 jours : pénalité de 70 %.
+6. Avec un `DELETE`, la gérante perdrait l'historique de la réservation (client et dates du séjour) ainsi que les informations financières d'annulation (pénalité, remboursement et reste dû). Le statut `ANNULEE` conserve cette trace sans bloquer les dates.
+7. Sans verrou : A vérifie que les dates sont libres; B vérifie aussi qu'elles sont libres; A insère sa réservation; B insère la même réservation; les deux clients sont confirmés. Avec `BEGIN IMMEDIATE`, A prend le verrou d'écriture avant de vérifier. B ne peut pas faire sa vérification-écriture en parallèle; après le `COMMIT` d'A, il vérifie à nouveau, détecte l'occupation et sa réservation est refusée.
 
 ## Bogue le plus instructif
 
