@@ -5,6 +5,7 @@ declare(strict_types=1);
 // Lancer : php -S localhost:8000 -t public   (depuis le dossier du projet)
 require __DIR__ . '/../vendor/autoload.php';
 
+use Bungalows\Annulation;
 use Bungalows\Base;
 use Bungalows\CalculFinancier;
 use Bungalows\Dates;
@@ -124,7 +125,7 @@ Flight::route('POST /devis', function (): void {
             ['Statut', 'demande acceptable'],
             ['Bungalow', $bungalow['nom']],
             ['Nombre de nuits', (string) $devis['nuits']],
-            ['Haute saison (au moins 1 nuit)', $sejour['haute_saison'] ? 'oui' : 'non'],
+            ['Haute saison (au moins 1 nuit)', ($sejour['a_haute_saison'] ?? false) ? 'oui' : 'non'],
             ['Sous-total', $devis['sous_total']],
             ['Remise', $devis['remise']['type'] . ' (' . $devis['remise']['pourcentage'] . ' %)'],
             ['Montant de la remise', $devis['remise']['montant']],
@@ -150,9 +151,97 @@ Flight::route('POST /devis', function (): void {
     ]);
 });
 
+Flight::route('POST /annuler/@id', function (string $id): void {
+    $db = Base::ouvrir();
+    $jour = jourDuFormulaire();
+
+    if (Dates::lire($jour) === null) {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'Date du jour invalide (AAAA-MM-JJ).'],
+        ]);
+        return;
+    }
+
+    $stmt = $db->prepare('SELECT * FROM reservation WHERE id = ?');
+    $stmt->execute([(int) $id]);
+    $resa = $stmt->fetch();
+
+    if ($resa === false) {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'Réservation introuvable.'],
+        ]);
+        return;
+    }
+
+    if (($resa['statut'] ?? '') === 'annulee') {
+        page([
+            'jour' => $jour,
+            'message' => ['type' => 'erreur', 'texte' => 'Cette réservation est déjà annulée.'],
+        ]);
+        return;
+    }
+
+    // Remplace $paliers et $tauxDefautPct par le barème exact de ton sujet
+    $paliers = [
+        [30, 0],
+        [15, 25],
+    ];
+    $tauxDefautPct = 50;
+
+    $calcul = (new Annulation())->calculer(
+        $jour,
+        (string) $resa['arrivee'],
+        (int) $resa['net'],
+        (int) $resa['verse'],
+        $paliers,
+        $tauxDefautPct
+    );
+
+    $db->beginTransaction();
+    try {
+        $upd = $db->prepare(
+            'UPDATE reservation
+             SET statut = ?, date_annulation = ?, penalite_ar = ?, remboursement_ar = ?, reste_du_ar = ?
+             WHERE id = ?'
+        );
+        $upd->execute([
+            'annulee',
+            $jour,
+            $calcul['penalite'],
+            $calcul['remboursement'],
+            $calcul['reste_du'],
+            (int) $resa['id'],
+        ]);
+        $db->commit();
+    } catch (\Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
+
+    page([
+        'jour' => $jour,
+        'resultat' => [
+            'erreurs' => [],
+            'lignes' => [
+                ['Statut', 'annulée'],
+                ['Délai (jours)', $calcul['jours_avant_arrivee']],
+                ['Arrivée haute saison (R14)', $calcul['arrivee_haute_saison'] ? 'oui' : 'non'],
+                ['Taux pénalité', $calcul['taux_penalite_pct'] . ' %'],
+                ['Pénalité', $calcul['penalite']],
+                ['Remboursement', $calcul['remboursement']],
+                ['Reste dû', $calcul['reste_du']],
+            ],
+            'detail' => [],
+            'reservable' => false,
+        ],
+        'message' => ['type' => 'ok', 'texte' => 'Réservation annulée.'],
+    ]);
+});
+
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
 //   POST /reserver       enregistre la réservation
-//   POST /annuler/@id    annule une réservation
 Flight::set('flight.handle_errors', false);
 ini_set('display_errors', '1');
 error_reporting(E_ALL);
