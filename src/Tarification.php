@@ -37,7 +37,7 @@ final class Tarification
     }
 
     /**
-     * R6 : vendredi (5) et samedi (6) => 120%, sinon 100%.
+     * R6 : vendredi (5) et samedi (6) => 120 %, sinon 100 %.
      */
     public function pourcentageWeekend(string $nuit): int
     {
@@ -46,6 +46,7 @@ final class Tarification
             return 100;
         }
         $jour = (int) $date->format('N');
+
         return ($jour === 5 || $jour === 6) ? 120 : 100;
     }
 
@@ -66,6 +67,7 @@ final class Tarification
      * @return array{
      *   nuits: int,
      *   min_nuits: int,
+     *   a_haute_saison: bool,
      *   detail: list<array{0: string, 1: int}>,
      *   sous_total: int,
      *   erreur_duree: ?string
@@ -104,6 +106,7 @@ final class Tarification
         return [
             'nuits' => $nbNuits,
             'min_nuits' => $minNuits,
+            'a_haute_saison' => $aHaute,
             'detail' => $detail,
             'sous_total' => $sousTotal,
             'erreur_duree' => $erreurDuree,
