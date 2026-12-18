@@ -1,8 +1,8 @@
 # Journal d'usage de l'IA individuel (exemple rempli)
 
-**Nom et prénom :** RAKOTO Andrianina
-**Numéro étudiant :** ETU1
-**Binôme avec :** RASOA Miora (ETU2)
+**Nom et prénom :** RAKOTOARIVELO Feno Ismael
+**Numéro étudiant :** ETU004253
+**Binôme avec :** RABEZANAHARY Manohisoa Mahafaly (ETU004058)
 
 ## Journal
 
