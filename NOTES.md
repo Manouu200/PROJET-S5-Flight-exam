@@ -14,18 +14,30 @@
 ## Architecture choisie
 
 - `Disponibilite` (`src/Disponibilite.php`) : vérifie en une requête SQL les chevauchements avec les réservations confirmées et les périodes de fermeture; peut ignorer une réservation par son identifiant.
+- `Fidelite` (`src/Fidelite.php`) : compte les séjours confirmés terminés par client; normalise le courriel et reçoit la date du jour en paramètre.
+- `CalculFinancier` (`src/CalculFinancier.php`) : calcule les remises, la taxe et l'acompte à partir des données du séjour fournies en paramètres.
+- `Reservation` (`src/Reservation.php`) : refait les contrôles et le devis, puis insère la réservation dans une transaction `BEGIN IMMEDIATE` avec validation ou rollback.
+- `concurrence.php` : démontre le risque de double insertion sans verrou puis le blocage de la seconde connexion avec la réservation protégée.
 
 ## Cas limites repérés (au moins 5)
 
-| N°  | Exigence | Cas limite                                                                | Décision prise                                            | Comment vérifié                                                         |
-| --- | -------- | ------------------------------------------------------------------------- | --------------------------------------------------------- | ----------------------------------------------------------------------- |
-| 1   | R2       | Ylang, du 14 au 16 janvier 2027, chevauche le séjour de Rasoa             | Refuser : une nuit est déjà réservée                      | Test avec `Base::enMemoire()` et `seed.sql` : résultat « occupé »       |
-| 2   | R2       | Ylang, du 13 au 15 janvier 2027, partage une nuit avec une réservation    | Refuser : le chevauchement d'une nuit suffit              | Test en mémoire avec les données de démonstration : résultat « occupé » |
-| 3   | R2       | Ylang, du 12 au 16 janvier 2027, chevauche les séjours de Rakoto et Rasoa | Refuser : le bungalow est occupé                          | Test en mémoire avec les données de démonstration : résultat « occupé » |
-| 4   | R2       | Ylang, du 16 au 18 janvier 2027, arrive le jour du départ de Rasoa        | Accepter : le jour du départ n'est pas une nuit du séjour | Test en mémoire avec les données de démonstration : résultat « libre »  |
-| 5   | R2       | Vanille, du 2 au 4 mars 2027, chevauche la fermeture                      | Refuser : la fermeture bloque le bungalow                 | Test en mémoire avec les données de démonstration : résultat « occupé » |
-| 6   | R2       | Vanille, du 27 février au 1er mars 2027, part au début de la fermeture    | Accepter : le 1er mars est exclu du séjour demandé        | Test en mémoire avec les données de démonstration : résultat « libre »  |
-| 7   | R2       | Vanille, du 8 au 10 mars 2027, arrive à la réouverture                    | Accepter : le 8 mars est la fin exclue de la fermeture    | Test en mémoire avec les données de démonstration : résultat « libre »  |
+| N°  | Exigence | Cas limite                                                                | Décision prise                                                            | Comment vérifié                                                         |
+| --- | -------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1   | R2       | Ylang, du 14 au 16 janvier 2027, chevauche le séjour de Rasoa             | Refuser : une nuit est déjà réservée                                      | Test avec `Base::enMemoire()` et `seed.sql` : résultat « occupé »       |
+| 2   | R2       | Ylang, du 13 au 15 janvier 2027, partage une nuit avec une réservation    | Refuser : le chevauchement d'une nuit suffit                              | Test en mémoire avec les données de démonstration : résultat « occupé » |
+| 3   | R2       | Ylang, du 12 au 16 janvier 2027, chevauche les séjours de Rakoto et Rasoa | Refuser : le bungalow est occupé                                          | Test en mémoire avec les données de démonstration : résultat « occupé » |
+| 4   | R2       | Ylang, du 16 au 18 janvier 2027, arrive le jour du départ de Rasoa        | Accepter : le jour du départ n'est pas une nuit du séjour                 | Test en mémoire avec les données de démonstration : résultat « libre »  |
+| 5   | R2       | Vanille, du 2 au 4 mars 2027, chevauche la fermeture                      | Refuser : la fermeture bloque le bungalow                                 | Test en mémoire avec les données de démonstration : résultat « occupé » |
+| 6   | R2       | Vanille, du 27 février au 1er mars 2027, part au début de la fermeture    | Accepter : le 1er mars est exclu du séjour demandé                        | Test en mémoire avec les données de démonstration : résultat « libre »  |
+| 7   | R2       | Vanille, du 8 au 10 mars 2027, arrive à la réouverture                    | Accepter : le 8 mars est la fin exclue de la fermeture                    | Test en mémoire avec les données de démonstration : résultat « libre »  |
+| 8   | R8       | Séjour de 7 nuits, puis séjour de 14 nuits                                | Remise longue durée de 10 %, puis 15 %                                    | Cas B et F du devis testés; montants conformes à l'énoncé               |
+| 9   | R9       | Courriel avec majuscules/espaces; séjour annulé ou futur                  | Normaliser le courriel; compter uniquement les séjours confirmés terminés | Tests en mémoire : Rakoto = 2, Faly = 5, annulé/inconnu = 0             |
+| 10  | R10      | Remise longue durée et fidélité au même pourcentage                       | Retenir la remise longue durée                                            | Test unitaire : égalité des taux, type « longue durée »                 |
+| 11  | R11      | Séjour de 14 nuits pour 2 adultes                                         | Taxer seulement les 7 premières nuits : 28 000 Ar                         | Cas F testé                                                             |
+| 12  | R12      | Arrivée dans moins de 7 jours                                             | Exiger le net entier comme acompte                                        | Cas G testé : acompte égal à 2 340 000 Ar                               |
+| 13  | R15      | Deux réservations identiques successives                                  | Accepter la première et refuser la seconde                                | Test en mémoire avec `Reservation::reserver()`                          |
+| 14  | R2/R15   | Même séjour après passage manuel de la réservation à `ANNULEE`            | Accepter la nouvelle réservation; l'annulée ne bloque plus                | Test en mémoire; route HTTP d'annulation non vérifiée                   |
+| 15  | R15      | Deux connexions vérifient les mêmes dates avant insertion                 | Sans verrou, deux insertions passent; avec verrou, une seule              | Exécution de `php concurrence.php` : 2 sans verrou, 1 avec verrou       |
 
 ## Table de décision de l'annulation
 
