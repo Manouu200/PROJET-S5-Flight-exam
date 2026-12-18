@@ -6,7 +6,7 @@ namespace Bungalows;
 final class Annulation
 {
     /**
-     * R13 (base) : pénalité, remboursement et reste dû en Ariary.
+     * R13 + R14 : seuils doublés si la nuit d'arrivée est en haute saison.
      *
      * @param array<int, array{0: int, 1: int}> $paliers
      * @return array{
@@ -28,9 +28,12 @@ final class Annulation
     ): array {
         $jours = Dates::ecartJours($dateAnnulation, $arrivee);
 
+        $estHauteArrivee = (new Tarification())->saison($arrivee) === 'haute';
+        $facteurSeuil = $estHauteArrivee ? 2 : 1;
+
         $tauxPct = $tauxDefautPct;
         foreach ($paliers as [$seuil, $pct]) {
-            if ($jours >= $seuil) {
+            if ($jours >= $seuil * $facteurSeuil) {
                 $tauxPct = $pct;
                 break;
             }
@@ -42,7 +45,7 @@ final class Annulation
 
         return [
             'jours_avant_arrivee' => $jours,
-            'arrivee_haute_saison' => false,
+            'arrivee_haute_saison' => $estHauteArrivee,
             'taux_penalite_pct' => $tauxPct,
             'penalite' => $penalite,
             'remboursement' => $remboursement,
