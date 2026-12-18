@@ -17,6 +17,9 @@
 - `Fidelite` (`src/Fidelite.php`) : compte les séjours confirmés terminés par client; normalise le courriel et reçoit la date du jour en paramètre.
 - `CalculFinancier` (`src/CalculFinancier.php`) : calcule les remises, la taxe et l'acompte à partir des données du séjour fournies en paramètres.
 - `Reservation` (`src/Reservation.php`) : refait les contrôles et le devis, puis insère la réservation dans une transaction `BEGIN IMMEDIATE` avec validation ou rollback.
+- `Tarification` (`src/Tarification.php`) : détermine les saisons (R5, bornes incluses et bascule de fin d'année), les majorations week-end (R6, vendredi/samedi à 120 %), le calcul entier en Ariary avec arrondi 0,5 vers le haut, le séjour minimal (R7 : 1, 3 ou 5 nuits) et expose `detail`, `sous_total`, `nuits` et `a_haute_saison`.
+- `Annulation` (`src/Annulation.php`) : calcule la pénalité d'annulation (R13, arrondi entier vers le haut), le doublement des seuils si la nuit d'arrivée est en haute saison (R14), ainsi que le remboursement et le reste dû en Ariary.
+- `public/index.php` : intègre `POST /devis` (R5–R7, fidélité, calcul financier, détail nuit par nuit) et `POST /annuler/@id` (annulation logique en transaction alignée sur le schéma SQLite existant : `statut = 'ANNULEE'`, `penalite`, `remboursement`, `annulee_le`, refus si déjà annulée ou introuvable).
 - `concurrence.php` : démontre le risque de double insertion sans verrou puis le blocage de la seconde connexion avec la réservation protégée.
 
 ## Cas limites repérés (au moins 5)
@@ -58,3 +61,9 @@
 ## Bogue le plus instructif
 
 Cinq lignes : le symptôme, la cause, la correction.
+
+Symptôme : `POST /annuler/@id` échouait avec `no such column: date_annulation` lors de l'annulation d'une réservation.
+Cause : l'`UPDATE reservation` ciblait des colonnes absentes du schéma SQLite imposé (`date_annulation`, `penalite_ar`, `remboursement_ar`, `reste_du_ar`).
+Correction : alignement de la requête sur les colonnes réelles (`statut = 'ANNULEE'`, `penalite`, `remboursement`, `annulee_le`) avec conservation du calcul du reste dû.
+Prévention : vérifier `PRAGMA table_info` et les contraintes `CHECK` avant d'écrire la persistance SQL.
+Impact : le parcours d'annulation logique et la libération du créneau redeviennent fonctionnels sans modifier la base.
