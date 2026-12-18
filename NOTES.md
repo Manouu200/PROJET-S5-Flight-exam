@@ -5,11 +5,11 @@
 
 ## Répartition du travail
 
-| Niveau | Personne A                                                                                | Personne B                                        |
-| ------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| 1      | Validation de la demande : dates, capacité, adulte minimum et durée maximale (R1, R3, R4) | Vérification de la disponibilité du bungalow (R2) |
-| 2      |                                                                                           |                                                   |
-| 3      |                                                                                           |                                                   |
+| Niveau | Personne A                                                                                | Personne B                                                                      |
+| ------ | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1      | Validation de la demande : dates, capacité, adulte minimum et durée maximale (R1, R3, R4) | Vérification de la disponibilité du bungalow (R2)                               |
+| 2      | Saison et majoration du vendredi/samedi; prix de chaque nuit et durée minimale (R5 à R7)  | Remise longue durée et fidélité, choix de la remise, taxe et acompte (R8 à R12) |
+| 3      |                                                                                           |                                                                                 |
 
 ## Architecture choisie
 
