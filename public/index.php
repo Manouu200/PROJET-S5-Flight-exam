@@ -11,6 +11,7 @@ use Bungalows\CalculFinancier;
 use Bungalows\Dates;
 use Bungalows\Disponibilite;
 use Bungalows\Fidelite;
+use Bungalows\Reservation;
 use Bungalows\Tarification;
 use Bungalows\Validation;
 
@@ -240,8 +241,43 @@ Flight::route('POST /annuler/@id', function (string $id): void {
     ]);
 });
 
+Flight::route('POST /reserver', function (): void {
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+    $resultat = (new Reservation(Base::ouvrir()))->reserver($saisie, $jour);
+    $erreurs = $resultat['erreurs'];
+    $devis = $resultat['devis'];
+    $ok = $erreurs === [] && $resultat['id'] !== null && $devis !== null;
+
+    $lignes = [];
+    $detail = [];
+    if ($ok) {
+        $lignes = [
+            ['Statut', 'réservation confirmée'],
+            ['Numéro de réservation', (string) $resultat['id']],
+            ['Net', $devis['net']],
+            ['Taxe de séjour (à payer sur place)', $devis['taxe']],
+            ['Acompte versé', $devis['acompte']],
+        ];
+        $detail = $devis['detail'];
+    }
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'resultat' => [
+            'erreurs' => $erreurs,
+            'lignes' => $lignes,
+            'detail' => $detail,
+            'reservable' => false,
+        ],
+        'message' => $ok
+            ? ['type' => 'ok', 'texte' => 'Réservation confirmée et acompte enregistré.']
+            : null,
+    ]);
+});
+
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
-//   POST /reserver       enregistre la réservation
 Flight::set('flight.handle_errors', false);
 ini_set('display_errors', '1');
 error_reporting(E_ALL);
