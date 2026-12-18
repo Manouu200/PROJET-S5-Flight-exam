@@ -1,8 +1,8 @@
 # Journal de bord individuel (exemple rempli)
 
-**Nom et prénom :** RAKOTO Andrianina
-**Numéro étudiant :** ETU1
-**Binôme avec :** RASOA Miora (ETU4253)
+**Nom et prénom :** RAKOTOARIVELO Feno Ismael
+**Numéro étudiant :** ETU004253
+**Binôme avec :** RABEZANAHARY Manohisoa Mahafaly (ETU4058)
 
 ## Journal
 
