@@ -24,3 +24,4 @@
 | Niveau | Étiquette Git | Hash      |
 | ------ | ------------- | --------- |
 | 1      | `niveau-1`    | `eda690d` |
+| 2      |               |           |
