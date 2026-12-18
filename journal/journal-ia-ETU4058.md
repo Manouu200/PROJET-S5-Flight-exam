@@ -2,7 +2,7 @@
 
 **Nom et prénom :** RABEZANAHARY Manohisoa Mahafaly
 **Numéro étudiant :** ETU4058
-**Binôme avec :** RAKOTOARIVELO Feno Ismael (ETU1)
+**Binôme avec :** RAKOTOARIVELO Feno Ismael (ETU4253)
 
 ## Journal
 
