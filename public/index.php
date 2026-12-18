@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use Bungalows\Base;
+use Bungalows\Validation;
 
 Flight::set('flight.views.path', __DIR__ . '/../app/views');
 
@@ -52,9 +53,39 @@ function jourDuFormulaire(): string
 
 Flight::route('GET /', fn () => page());
 
+
+Flight::route('POST /devis', function (): void {
+    $saisie = demande();
+    $jour = jourDuFormulaire();
+    $db = Base::ouvrir();
+
+    $validation = new Validation($db);
+    $erreurs = $validation->valider($saisie, $jour);
+
+    // Si la classe de Personne B existe déjà (ex. Bungalows\Disponibilite), tu pourras
+    // l'appeler ici quand $erreurs === [] pour R2.
+    $ok = ($erreurs === []);
+
+    page([
+        'saisie' => $saisie,
+        'jour' => $jour,
+        'resultat' => [
+            'erreurs' => $erreurs,
+            'lignes' => $ok ? [['Statut', 'demande acceptable']] : [],
+            'detail' => [],
+            'reservable' => $ok,
+        ],
+        'message' => $ok
+            ? ['type' => 'ok', 'texte' => 'demande acceptable']
+            : null,
+    ]);
+});
+
 // À AJOUTER PAR VOUS (voir tp-etudiant.md) :
 //   POST /devis          calcule et affiche le devis, ou les refus
 //   POST /reserver       enregistre la réservation
 //   POST /annuler/@id    annule une réservation
-
+Flight::set('flight.handle_errors', false);
+ini_set('display_errors', '1');
+error_reporting(E_ALL);
 Flight::start();
